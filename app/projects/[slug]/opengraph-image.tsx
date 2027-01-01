@@ -3,6 +3,7 @@ import { getProject, projects, statusLabels } from '@/content/projects';
 import { ogSize, projectOgImage } from '@/lib/og';
 
 export const size = ogSize;
+export const dynamic = 'force-static';
 export const contentType = 'image/png';
 export const alt = 'Case study preview';
 

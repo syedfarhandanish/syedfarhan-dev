@@ -1,4 +1,3 @@
-import { NextResponse, type NextRequest } from 'next/server';
 import { validateContact } from '@/lib/contact';
 
 /**
@@ -23,28 +22,28 @@ function rateLimited(ip: string) {
   return recent.length > MAX_PER_WINDOW;
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
+    return Response.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
   }
 
   // Honeypot: real people never see or fill this field. Pretend success so bots learn nothing.
   if (typeof body.website === 'string' && body.website.trim() !== '') {
-    return NextResponse.json({ ok: true });
+    return Response.json({ ok: true });
   }
 
   // Timing trap: forms submitted faster than a human can type are rejected.
   const startedAt = Number(body.startedAt);
   if (!Number.isFinite(startedAt) || Date.now() - startedAt < MIN_FILL_MS) {
-    return NextResponse.json({ ok: false, error: 'That was very fast — please try again.' }, { status: 400 });
+    return Response.json({ ok: false, error: 'That was very fast — please try again.' }, { status: 400 });
   }
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
   if (rateLimited(ip)) {
-    return NextResponse.json(
+    return Response.json(
       { ok: false, error: 'Too many messages in a short time. Please try again later or email me directly.' },
       { status: 429 },
     );
@@ -52,21 +51,21 @@ export async function POST(req: NextRequest) {
 
   const { data, errors } = validateContact(body);
   if (Object.keys(errors).length) {
-    return NextResponse.json({ ok: false, error: 'Please fix the highlighted fields.', fields: errors }, { status: 422 });
+    return Response.json({ ok: false, error: 'Please fix the highlighted fields.', fields: errors }, { status: 422 });
   }
 
   try {
     const delivered = await deliver(data);
     if (!delivered) {
-      return NextResponse.json(
+      return Response.json(
         { ok: false, error: 'The message service is not configured. Please email me directly.' },
         { status: 503 },
       );
     }
-    return NextResponse.json({ ok: true });
+    return Response.json({ ok: true });
   } catch (e) {
     console.error('[contact] delivery failed', e);
-    return NextResponse.json(
+    return Response.json(
       { ok: false, error: 'Your message could not be delivered right now. Please try again or email me directly.' },
       { status: 502 },
     );

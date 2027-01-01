@@ -1,78 +1,88 @@
+'use client';
+
 import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { site } from '@/content/site';
-import { achievements } from '@/content/experience';
-import SectionHeader from '@/components/ui/SectionHeader';
+import Sheet from '@/components/ui/Sheet';
 
 export default function About() {
   const { about } = site;
+  const words = about.opening.split(' ');
+  const text = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+
+  // First light: the words brighten one by one as they climb the screen.
+  useEffect(() => {
+    const el = text.current!;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.dataset.live = '';
+    const spans = Array.from(el.children) as HTMLElement[];
+    let raf = 0;
+    let lit = -1;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const h = window.innerHeight;
+      const p = (h * 0.86 - r.top) / (r.height + h * 0.3);
+      const n = Math.round(Math.min(1, Math.max(0, p)) * spans.length);
+      if (n === lit) return;
+      lit = n;
+      spans.forEach((s, i) => s.toggleAttribute('data-lit', i < n));
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+    };
+  }, []);
+
   return (
     <section id="about" aria-labelledby="about-title" className="section">
-      <div className="shell">
-        <SectionHeader index="01" kicker="About" id="about-title" title="A student who learns by *shipping*." />
-
-        <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
-          {/* Portrait with contour frame */}
-          <figure data-reveal className="relative lg:col-span-4">
-            <div className="relative mx-auto max-w-[360px] lg:mx-0">
-              <div aria-hidden className="absolute -inset-3 rounded-[2rem] border border-dashed border-line-strong" />
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[1.6rem] bg-surface-2">
-                <Image
-                  src={about.photo.src}
-                  alt={about.photo.alt}
-                  fill
-                  sizes="(min-width: 1024px) 360px, 80vw"
-                  className="object-cover grayscale-[15%] contrast-[1.03]"
-                />
-                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-                <figcaption className="absolute inset-x-4 bottom-4 flex items-end justify-between text-white">
-                  <span className="font-display text-lg font-semibold leading-tight">{site.name}</span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.18em] opacity-80">Upper Chitral</span>
-                </figcaption>
-              </div>
-            </div>
-          </figure>
-
-          {/* Story */}
-          <div className="lg:col-span-8 lg:pl-6">
-            <blockquote data-reveal className="font-display text-[clamp(1.45rem,2.6vw,2.15rem)] font-medium leading-[1.2] text-ink">
-              <span aria-hidden className="serif-accent mr-1 text-[1.3em] leading-none">“</span>
-              {about.pullQuote}
-            </blockquote>
-
-            <div className="mt-10 grid gap-10 md:grid-cols-[1fr_minmax(0,0.85fr)]">
-              <div data-reveal className="prose-body text-ink-2 [&_p:first-child]:first-letter:float-left [&_p:first-child]:first-letter:mr-2 [&_p:first-child]:first-letter:font-display [&_p:first-child]:first-letter:text-[3.4rem] [&_p:first-child]:first-letter:leading-[0.85] [&_p:first-child]:first-letter:text-accent">
-                {about.paragraphs.map((p) => (
-                  <p key={p.slice(0, 24)}>{p}</p>
-                ))}
-              </div>
-
-              <div data-reveal style={{ '--reveal-delay': '120ms' } as React.CSSProperties}>
-                <dl className="divide-y divide-line border-y border-line">
-                  {about.facts.map((f) => (
-                    <div key={f.label} className="grid grid-cols-[7.5rem_1fr] gap-3 py-3 text-sm">
-                      <dt className="font-mono text-xs uppercase tracking-wider text-ink-3">{f.label}</dt>
-                      <dd className="text-ink">{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-
-                <h3 className="eyebrow mt-8">Milestones</h3>
-                <ul className="mt-3 grid gap-2">
-                  {achievements.map((a) => (
-                    <li key={a.title} className="flex gap-3 text-sm">
-                      <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                      <span>
-                        <span className="text-ink">{a.title}</span>
-                        <span className="text-ink-3"> — {a.context}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
+      <div className="shell about">
+        <div>
+          <h2 id="about-title" className="about-hello">
+            Hi, I’m Farhan.
+          </h2>
+          <p ref={text} className="about-text">
+            {words.map((w, i) => (
+              <span key={i}>{w} </span>
+            ))}
+          </p>
+          <button type="button" className="btn btn-ghost about-more" onClick={() => setOpen(true)}>
+            Read the full story <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
         </div>
+
+        <figure className="about-window" data-reveal>
+          <Image src={about.photo.src} alt={about.photo.alt} fill sizes="(min-width: 1024px) 340px, 70vw" className="object-cover" />
+        </figure>
       </div>
+
+      <Sheet open={open} onClose={() => setOpen(false)} title="My story">
+        <div className="sheet-prose">
+          {about.paragraphs.map((p) => (
+            <p key={p.slice(0, 24)}>{p}</p>
+          ))}
+        </div>
+        <dl className="sheet-facts">
+          {about.facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <a href={site.resume.href} target="_blank" rel="noopener" className="btn btn-primary">
+          Open my CV
+        </a>
+      </Sheet>
     </section>
   );
 }

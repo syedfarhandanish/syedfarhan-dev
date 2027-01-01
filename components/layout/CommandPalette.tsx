@@ -18,6 +18,8 @@ import {
 import { navSections, site } from '@/content/site';
 import { projects } from '@/content/projects';
 import { useTheme } from './ThemeProvider';
+import { travelTo } from '@/lib/film';
+import { lockScroll } from '@/lib/scroll';
 import { canInstall, promptInstall, subscribeInstall } from '@/lib/pwa';
 
 const OPEN_EVENT = 'sfd:open-palette';
@@ -58,17 +60,15 @@ export default function CommandPalette() {
 
   const go = useCallback(
     (id: string) => {
-      if (pathname === '/') {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        history.replaceState(null, '', `#${id}`);
-      } else router.push(`/#${id}`);
+      if (pathname === '/') travelTo(id);
+      else router.push(`/#${id}`);
     },
     [pathname, router],
   );
 
   const commands = useMemo<Cmd[]>(() => {
     const list: Cmd[] = [
-      { id: 'home', group: 'Navigate', label: 'Home', icon: Hash, run: () => (pathname === '/' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : router.push('/')) },
+      { id: 'home', group: 'Navigate', label: 'Home', icon: Hash, run: () => (pathname === '/' ? travelTo(null) : router.push('/')) },
       ...navSections.map<Cmd>((s) => ({ id: `nav-${s.id}`, group: 'Navigate', label: s.label, icon: Hash, run: () => go(s.id) })),
       ...projects
         .filter((p) => p.caseStudy)
@@ -188,12 +188,9 @@ export default function CommandPalette() {
 
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const release = lockScroll();
     requestAnimationFrame(() => inputRef.current?.focus());
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return release;
   }, [open]);
 
   useEffect(() => {

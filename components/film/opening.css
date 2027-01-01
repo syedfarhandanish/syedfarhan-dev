@@ -1,0 +1,247 @@
+/* The loading screen: a solar eclipse (see Opening.tsx). --p is 0–1, --n the same as a whole number. */
+.opening {
+  --p: 0;
+  --n: 0;
+  --d: clamp(150px, 31vmin, 320px);
+  --ray: 255 205 140;
+  --dusk: #2b1c33;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: #03050c;
+  touch-action: none;
+  user-select: none;
+  transition:
+    opacity 620ms ease 260ms,
+    visibility 0s linear 900ms;
+}
+html[data-theme='dark'] .opening {
+  --ray: 190 212 255;
+  --dusk: #101d42;
+}
+.opening i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+/* Daylight drains out of the sky as the sun is covered, and the stars appear */
+.opening-dusk,
+.opening-stars {
+  position: absolute;
+  inset: 0;
+  transition: opacity 1100ms linear;
+}
+.opening-dusk {
+  background: radial-gradient(90vmax 70vmax at 50% 44%, var(--dusk), transparent 75%);
+  opacity: calc(1 - var(--p));
+}
+.opening-stars {
+  background-size: 800px 800px;
+  opacity: calc(var(--p) * 1.3 - 0.3);
+}
+
+.opening-sun {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2);
+  animation: opening-in 1100ms var(--ease-out-expo) backwards;
+}
+@keyframes opening-in {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+.opening .opening-glow {
+  inset: -130%;
+  background: radial-gradient(closest-side, rgb(255 190 120 / 0.55) 24%, rgb(255 140 70 / 0.16) 44%, transparent);
+  opacity: calc(1 - var(--p) * 0.8);
+  transition: opacity 1100ms linear;
+  animation: opening-breathe 3.6s ease-in-out infinite alternate;
+}
+@keyframes opening-breathe {
+  from {
+    scale: 0.94;
+  }
+  to {
+    scale: 1.07;
+  }
+}
+.opening-disc {
+  background: radial-gradient(circle, #fffdf6 30%, #ffe9c4 62%, #ffc271 88%, #ffab55);
+}
+.opening-moon {
+  background: radial-gradient(circle at 62% 38%, #080c19, #03050c 62%);
+  scale: 1.035;
+  transform: translate(calc((1 - var(--p)) * 106%), calc((1 - var(--p)) * -44%));
+  /* Longer than the slowest single step of the loading, so the movement never comes to a stop */
+  transition: transform 1700ms cubic-bezier(0.25, 0.5, 0.4, 1);
+}
+
+/* Totality: streamers of light that are only visible once the sun itself is hidden */
+.opening .opening-corona {
+  inset: -95%;
+  background: conic-gradient(
+    from 24deg,
+    rgb(var(--ray) / 0.5),
+    rgb(var(--ray) / 0.12) 26deg,
+    rgb(var(--ray) / 0.75) 58deg,
+    rgb(var(--ray) / 0.2) 84deg,
+    rgb(var(--ray) / 0.42) 118deg,
+    rgb(var(--ray) / 0.1) 150deg,
+    rgb(var(--ray) / 0.6) 186deg,
+    rgb(var(--ray) / 0.16) 214deg,
+    rgb(var(--ray) / 0.85) 246deg,
+    rgb(var(--ray) / 0.22) 276deg,
+    rgb(var(--ray) / 0.48) 306deg,
+    rgb(var(--ray) / 0.14) 334deg,
+    rgb(var(--ray) / 0.5)
+  );
+  mask: radial-gradient(closest-side, #000 33%, rgb(0 0 0 / 0.42) 43%, rgb(0 0 0 / 0.1) 66%, transparent 96%);
+  filter: blur(9px);
+  opacity: calc((var(--p) - 0.84) * 4);
+  transition: opacity 700ms ease;
+}
+.opening[data-full] .opening-corona {
+  opacity: 1;
+}
+
+/* The "diamond ring": the last point of sunlight on the edge of the moon */
+.opening .opening-flash {
+  inset: auto;
+  left: 11%;
+  top: 19%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.opening-flash::before,
+.opening-flash::after {
+  content: '';
+  position: absolute;
+  translate: -50% -50%;
+}
+.opening-flash::before {
+  width: calc(var(--d) * 1.5);
+  height: calc(var(--d) * 1.5);
+  background: radial-gradient(closest-side, #fff 4%, rgb(var(--ray) / 0.75) 11%, rgb(var(--ray) / 0.2) 34%, transparent);
+}
+.opening-flash::after {
+  width: min(150vw, calc(var(--d) * 6));
+  height: 3px;
+  background: linear-gradient(to right, transparent, rgb(var(--ray) / 0.75) 42%, #fff 50%, rgb(var(--ray) / 0.75) 58%, transparent);
+}
+.opening[data-full] .opening-flash {
+  animation: opening-flash 900ms 420ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes opening-flash {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+}
+
+.opening-foot {
+  position: absolute;
+  inset: auto var(--edge) var(--foot);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  color: #ede8dd;
+  transition: opacity 320ms ease;
+}
+.opening-lines {
+  display: grid;
+  padding-bottom: 0.4em;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.3;
+}
+.opening-lines span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(0.5em);
+  transition:
+    opacity 380ms ease,
+    transform 700ms var(--ease-out-expo);
+}
+.opening[data-step='0'] [data-line='0'],
+.opening[data-step='1'] [data-line='1'],
+.opening[data-step='2'] [data-line='2'] {
+  opacity: 1;
+  transform: none;
+  transition-delay: 220ms;
+}
+
+/* One long strip with every number from 0 to 100, moved behind a window */
+.opening-count {
+  height: 1em;
+  overflow: hidden;
+  font: 800 clamp(3.2rem, 6vw, 5.2rem) / 1 var(--font-display, var(--font-bricolage));
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  text-align: right;
+}
+.opening-count div {
+  white-space: pre;
+  transform: translateY(calc(var(--n) * -1em));
+  transition: transform 1700ms cubic-bezier(0.25, 0.5, 0.4, 1);
+}
+
+.opening[data-full] :is(.opening-moon, .opening-count div) {
+  transition-duration: 800ms;
+}
+
+/* Offered only when loading takes unusually long */
+.opening-skip {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge) * 0.8);
+  translate: -50%;
+  padding: 0.7rem 1.1rem;
+  white-space: nowrap;
+  border-radius: 99px;
+  font-size: 0.9rem;
+  color: #ede8dd;
+  background: rgb(237 232 221 / 0.09);
+  animation: opening-offer 600ms ease 12s backwards;
+}
+.opening-skip:hover {
+  background: rgb(237 232 221 / 0.17);
+}
+@keyframes opening-offer {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.opening[data-full] .opening-skip {
+  visibility: hidden;
+}
+
+/* Everything falls into one point, and the film's first spark is already there */
+.opening[data-done] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.opening[data-done] .opening-sun {
+  transform: scale(0);
+  transition: transform 560ms cubic-bezier(0.7, 0, 0.84, 0);
+}
+.opening[data-done] .opening-foot {
+  opacity: 0;
+}

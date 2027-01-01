@@ -2,15 +2,17 @@ import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Inter, Instrument_Serif, JetBrains_Mono } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
+import '@/components/film/film.css';
+import '@/components/home/home.css';
 import { site } from '@/content/site';
+import { filmInitScript } from '@/lib/film';
 import { jsonLdString, profileUrls, siteJsonLd } from '@/lib/seo';
 import { ThemeProvider, themeInitScript } from '@/components/layout/ThemeProvider';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import CommandPalette from '@/components/layout/CommandPalette';
-import ScrollProgress from '@/components/layout/ScrollProgress';
-import BackToTop from '@/components/layout/BackToTop';
-import Cursor from '@/components/layout/Cursor';
+import SmoothScroll from '@/components/layout/SmoothScroll';
+import Sky from '@/components/sky/Sky';
 import RevealObserver from '@/components/ui/RevealObserver';
 import ServiceWorker from '@/components/layout/ServiceWorker';
 
@@ -58,8 +60,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f3f0e8' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d1015' },
+    { media: '(prefers-color-scheme: light)', color: '#cfe2ee' },
+    { media: '(prefers-color-scheme: dark)', color: '#050816' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -76,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: filmInitScript }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdString(siteJsonLd()) }}
@@ -92,19 +95,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           >
             Skip to content
           </a>
-          <ScrollProgress />
+          <Sky />
           <Navbar />
           <main id="main" tabIndex={-1} className="outline-none">
             {children}
           </main>
           <Footer />
           <CommandPalette />
-          <BackToTop />
-          <Cursor />
+          <SmoothScroll />
           <RevealObserver />
           <ServiceWorker />
         </ThemeProvider>
-        <Analytics />
+        {process.env.SITE_HOST !== 'cloudflare' && <Analytics />}
       </body>
     </html>
   );

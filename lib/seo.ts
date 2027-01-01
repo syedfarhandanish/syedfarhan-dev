@@ -1,5 +1,7 @@
 import { site } from '@/content/site';
+import { services } from '@/content/services';
 import type { Project } from '@/content/types';
+import { imageUrl } from './image';
 
 /**
  * Structured data (schema.org JSON-LD).
@@ -22,7 +24,7 @@ export function siteJsonLd() {
         '@id': websiteId,
         url: site.url,
         name: site.name,
-        alternateName: [site.shortName, `${site.name} Portfolio`],
+        alternateName: ['Farhan Danish', site.shortName],
         description: site.seo.description,
         inLanguage: 'en',
         publisher: { '@id': personId },
@@ -40,14 +42,15 @@ export function siteJsonLd() {
         '@type': 'Person',
         '@id': personId,
         name: site.name,
-        alternateName: site.shortName,
+        givenName: 'Farhan',
+        alternateName: ['Farhan Danish', 'Syed Farhan', site.shortName],
         url: site.url,
-        image: `${site.url}/opengraph-image`,
-        jobTitle: 'Software Developer',
+        image: `${site.url}${imageUrl(site.about.photo.src, 1080)}`,
+        jobTitle: ['Web Developer', 'Software Developer'],
         description: site.seo.description,
         email: `mailto:${site.email}`,
         homeLocation: { '@type': 'Place', name: site.location },
-        address: { '@type': 'PostalAddress', addressRegion: 'Upper Chitral', addressCountry: 'PK' },
+        address: { '@type': 'PostalAddress', addressLocality: 'Tooq, Mastuj', addressRegion: 'Upper Chitral', addressCountry: 'PK' },
         affiliation: { '@type': 'EducationalOrganization', name: 'Aga Khan Higher Secondary School, Booni' },
         alumniOf: { '@type': 'EducationalOrganization', name: 'Aga Khan Higher Secondary School, Seenlasht' },
         knowsLanguage: ['en', 'ur', 'khw'],
@@ -59,6 +62,54 @@ export function siteJsonLd() {
         name: 'Collabs',
         url: 'https://collabs.eu.org',
         founder: { '@id': personId },
+      },
+    ],
+  };
+}
+
+const crumbs = (name: string, path: string) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: site.name, item: site.url },
+    { '@type': 'ListItem', position: 2, name, item: `${site.url}${path}` },
+  ],
+});
+
+export function aboutJsonLd(description: string) {
+  const url = `${site.url}/about`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      crumbs('About', '/about'),
+      { '@type': 'AboutPage', '@id': url, url, name: `About ${site.name}`, description, isPartOf: { '@id': websiteId }, mainEntity: { '@id': personId } },
+    ],
+  };
+}
+
+/** What can be ordered, by whom and where. No prices or ratings: there are none to show. */
+export function servicesJsonLd() {
+  const url = `${site.url}${services.path}`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      crumbs(services.title, services.path),
+      {
+        '@type': 'Service',
+        '@id': `${url}#service`,
+        url,
+        name: services.title,
+        serviceType: 'Web development',
+        description: services.description,
+        provider: { '@id': personId },
+        areaServed: [
+          { '@type': 'AdministrativeArea', name: 'Chitral, Khyber Pakhtunkhwa' },
+          { '@type': 'Country', name: 'Pakistan' },
+        ],
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: 'Web development services',
+          itemListElement: site.services.map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.title, description: s.detail } })),
+        },
       },
     ],
   };

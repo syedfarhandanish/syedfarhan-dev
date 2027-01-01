@@ -1,4 +1,3 @@
-import { NextResponse, type NextRequest } from 'next/server';
 import { categoryLabels, projects } from '@/content/projects';
 import type { ProjectCategory, ProjectStatus } from '@/content/types';
 
@@ -7,9 +6,9 @@ import type { ProjectCategory, ProjectStatus } from '@/content/types';
  * A small, real JSON API over the portfolio's project data.
  * Used by the Lab's "API explorer" — and anyone else who wants it.
  */
-export async function GET(req: NextRequest) {
+export async function GET(req: Request) {
   const started = performance.now();
-  const sp = req.nextUrl.searchParams;
+  const sp = new URL(req.url).searchParams;
   const q = (sp.get('q') ?? '').trim().toLowerCase().slice(0, 60);
   const category = sp.get('category');
   const status = sp.get('status');
@@ -22,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!Number.isInteger(limitRaw) || limitRaw < 1 || limitRaw > 50) errors.push('limit must be an integer from 1 to 50.');
 
   if (errors.length) {
-    return NextResponse.json(
+    return Response.json(
       { error: 'Invalid query', details: errors, allowed: { category: Object.keys(categoryLabels), status: statuses } },
       { status: 400 },
     );
@@ -49,7 +48,7 @@ export async function GET(req: NextRequest) {
     caseStudy: p.caseStudy ? `/projects/${p.slug}` : null,
   }));
 
-  return NextResponse.json(
+  return Response.json(
     {
       query: { q: q || null, category: category ?? null, status: status ?? null, limit: limitRaw },
       total: results.length,

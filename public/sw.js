@@ -4,7 +4,7 @@
  * Images: stale-while-revalidate. API and RSC requests always go to the network.
  * Bump VERSION to drop old caches on the next visit.
  */
-const VERSION = 'v1';
+const VERSION = 'v5';
 const PAGES = `sfd-pages-${VERSION}`;
 const ASSETS = `sfd-assets-${VERSION}`;
 const IMAGES = `sfd-images-${VERSION}`;

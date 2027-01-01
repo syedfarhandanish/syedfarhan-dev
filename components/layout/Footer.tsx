@@ -1,70 +1,66 @@
+'use client';
+
 import Link from 'next/link';
-import { navSections, site } from '@/content/site';
-import BrandMark from '@/components/ui/BrandMark';
+import { useEffect, useRef } from 'react';
+import { projects } from '@/content/projects';
+import { services } from '@/content/services';
+import { site } from '@/content/site';
 import LocalTime from '@/components/ui/LocalTime';
+import { travelTo } from '@/lib/film';
 
+/** The end of the page is the horizon: reaching it raises the mountains. */
 export default function Footer() {
-  const year = new Date().getFullYear();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const io = new IntersectionObserver(([e]) => root.toggleAttribute('data-horizon', e.isIntersecting), { threshold: 0.18 });
+    io.observe(ref.current!);
+    return () => {
+      io.disconnect();
+      root.removeAttribute('data-horizon');
+    };
+  }, []);
+
   return (
-    <footer className="no-print relative border-t border-line bg-bg-elev">
-      <div className="shell grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div className="max-w-sm">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="h-9 w-9 text-ink" />
-            <span className="font-display text-xl font-semibold">{site.name}</span>
-          </div>
-          <p className="mt-4 text-sm text-ink-2">
-            Student and software developer from {site.location}. Building practical tools, one real problem at a time.
-          </p>
-          <p className="mt-6 font-mono text-xs text-ink-3">
-            {site.coordinates} · <LocalTime /> PKT
-          </p>
-        </div>
-
-        <div>
-          <h2 className="eyebrow mb-4">Sitemap</h2>
-          <ul className="grid gap-2 text-sm">
-            {navSections.map((s) => (
-              <li key={s.id}>
-                <Link href={`/#${s.id}`} className="link-underline text-ink-2 hover:text-ink">
-                  {s.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="eyebrow mb-4">Elsewhere</h2>
-          <ul className="grid gap-2 text-sm">
-            {site.socials.map((s) => (
-              <li key={s.id}>
-                <a
-                  href={s.href}
-                  target={s.href.startsWith('http') ? '_blank' : undefined}
-                  rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="link-underline text-ink-2 hover:text-ink"
-                >
-                  {s.label}
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href={site.resume.href} target="_blank" rel="noopener" className="link-underline text-ink-2 hover:text-ink">
-                CV (PDF)
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div className="shell flex flex-col gap-2 border-t border-line py-6 text-xs text-ink-3 sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          © {year} {site.name}. Designed and built by me with Next.js.
+    <footer ref={ref} className="site-footer no-print">
+      <div className="footer-sky">
+        <p className="footer-place">
+          <LocalTime /> in Upper Chitral
         </p>
-        <p>
-          Press <span className="kbd">Ctrl</span> <span className="kbd">K</span> to navigate anywhere.
-        </p>
+        <button type="button" className="text-link" onClick={() => travelTo(null)}>
+          Back to the top
+        </button>
+        <nav aria-label="More pages" className="footer-pages">
+          <Link href="/about">About me</Link>
+          <Link href={services.path}>Web developer in Chitral</Link>
+          {projects
+            .filter((p) => p.caseStudy)
+            .map((p) => (
+              <Link key={p.slug} href={`/projects/${p.slug}`}>
+                {p.title}
+              </Link>
+            ))}
+        </nav>
       </div>
+      <p className="footer-note">
+        <span>
+          © {new Date().getFullYear()} {site.name}
+        </span>
+        <span>
+          Credits: city lights by{' '}
+          <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
+            GeoNames
+          </a>{' '}
+          (CC BY 4.0), elevation from{' '}
+          <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">
+            Terrain Tiles
+          </a>
+          , scanned models by{' '}
+          <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">
+            Poly Haven
+          </a>
+        </span>
+      </p>
     </footer>
   );
 }
