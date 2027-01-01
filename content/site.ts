@@ -6,7 +6,7 @@ import type { AvailabilityState, SocialLink } from './types';
 export const site = {
   name: 'Syed Farhan Danish',
   shortName: 'SFD',
-  url: 'https://syedfarhandanish.me',
+  url: 'https://www.syedfarhandanish.me',
   locale: 'en_US',
   location: 'Upper Chitral, Pakistan',
   /** Shown in the hero as a survey-style coordinate readout. */
@@ -17,17 +17,20 @@ export const site = {
   identity: ['Software Developer', 'Student', 'Builder'],
 
   seo: {
-    title: 'Syed Farhan Danish — Software Developer & Student',
+    title: 'Syed Farhan Danish (SFD) | Web Developer in Chitral, Pakistan',
     description:
-      'Student and software developer from Upper Chitral, Pakistan. I build practical web applications — a bus-booking platform, a school e-voting system, rural energy and language tools — with Next.js, TypeScript and Supabase.',
+      'Syed Farhan Danish is a web and software developer from Upper Chitral, Pakistan. Websites, booking systems and tools for schools, shops and communities, built with Next.js and TypeScript.',
     keywords: [
       'Syed Farhan Danish',
+      'Farhan Danish',
+      'SFD',
+      'web developer in Chitral',
+      'web developer in Pakistan',
       'software developer',
       'Next.js developer',
       'student developer Pakistan',
       'Chitral',
       'Collabs',
-      'web developer portfolio',
     ],
   },
 
@@ -35,12 +38,13 @@ export const site = {
     // `*word*` renders in the italic serif accent.
     headline: 'I turn local problems into *working* software.',
     intro:
-      "I'm a Grade 12 student and developer from Upper Chitral. I design and build web apps with Next.js, TypeScript and Supabase — a bus-booking platform for the Hindukush route, an e-voting system for school elections, and tools for rural energy and the Khowar language. Most of them started as a problem I noticed around me.",
+      "I'm Syed Farhan Danish — a Grade 12 student and software developer from Upper Chitral, Pakistan. I design and build web apps with Next.js, TypeScript and Supabase — a bus-booking platform for the Hindukush route, an e-voting system for school elections, and tools for rural energy and the Khowar language. Most of them started as a problem I noticed around me.",
   },
 
   about: {
-    pullQuote:
-      'Where I grew up, distance decides a lot — which school you reach, what you can learn, who you can learn from. Software is how I push back on that.',
+    /** The few sentences everyone reads. The full story is in `paragraphs`. */
+    opening:
+      'I grew up in Tooq, a village in Mastuj. I started out teaching computer basics to younger students, and somewhere along the way I went from explaining software to building it.',
     paragraphs: [
       "I grew up in Tooq, a village in Mastuj, Upper Chitral, and study at Aga Khan Higher Secondary School in Booni. I started out teaching computer basics to younger students at the Mastuj Model Institute of Computer Learning; somewhere along the way I went from explaining software to building it.",
       'In 2025 I founded Collabs, a youth-led network that connects students across Chitral and Gilgit-Baltistan with learning resources, mentors and each other. Most of what I build either powers Collabs or comes from problems I ran into through it: running fair school elections, booking seats on mountain transport, planning solar power for off-grid villages.',

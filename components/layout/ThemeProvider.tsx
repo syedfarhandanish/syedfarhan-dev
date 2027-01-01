@@ -26,12 +26,18 @@ function systemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+let turning = 0;
+
 function applyTheme(theme: Theme, animate: boolean) {
   const root = document.documentElement;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (animate && !reduce) {
-    root.classList.add('theme-transition');
-    window.setTimeout(() => root.classList.remove('theme-transition'), 450);
+  if (animate && !reduce && root.dataset.theme !== theme) {
+    // Plays the sunrise or the moonrise (see components/sky/sky.css)
+    delete root.dataset.turning;
+    void root.offsetWidth; // restart the animation if it is already running
+    root.dataset.turning = theme;
+    window.clearTimeout(turning);
+    turning = window.setTimeout(() => delete root.dataset.turning, 2600);
   }
   root.dataset.theme = theme;
 }

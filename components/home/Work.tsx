@@ -1,253 +1,221 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
-import type { Project, ProjectCategory } from '@/content/types';
-import { categoryLabels, projects, usedCategories } from '@/content/projects';
-import StatusBadge from '@/components/project/StatusBadge';
-import ProjectVisual from '@/components/project/ProjectVisual';
-import ProjectLinks from '@/components/project/ProjectLinks';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { projects, statusLabels } from '@/content/projects';
+import type { Project } from '@/content/types';
 
-type Filter = 'all' | ProjectCategory;
+/** Projects with something to look at go in the gallery; the full list is one click away. */
+const gallery = projects.filter((p) => p.media && p.presentation !== 'archive');
+const N = gallery.length;
+const mod = (n: number) => ((n % N) + N) % N;
+/** Shortest signed distance from `pos` to slide i on the loop. */
+const gap = (i: number, pos: number) => {
+  const d = mod(i - pos);
+  return d > N / 2 ? d - N : d;
+};
+const linkOf = (p: Project) => (p.caseStudy ? { href: `/projects/${p.slug}`, external: false } : p.links[0] ? { href: p.links[0].href, external: true } : null);
 
 export default function Work() {
-  const [filter, setFilter] = useState<Filter>('all');
-  const reduce = useReducedMotion();
-  const cats = usedCategories();
+  const [index, setIndex] = useState(0);
+  const [all, setAll] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const cards = useRef<(HTMLDivElement | null)[]>([]);
+  const state = useRef({ pos: 0, target: 0, raf: 0, drag: null as null | { x: number; at: number; moved: number; t: number; v: number } });
 
-  const visible = useMemo(
-    () => (filter === 'all' ? projects : projects.filter((p) => p.categories.includes(filter))),
-    [filter],
+  const paint = useCallback(() => {
+    const { pos } = state.current;
+    const w = cards.current[0]?.offsetWidth ?? 600;
+    cards.current.forEach((c, i) => {
+      if (!c) return;
+      const d = gap(i, pos);
+      const a = Math.abs(d);
+      const bend = Math.sign(d) * Math.min(a, 1) * 38 + Math.sign(d) * Math.max(0, a - 1) * 9;
+      const x = Math.sign(d) * (Math.min(a, 1) * 0.83 + Math.max(0, a - 1) * 0.5) * w;
+      c.style.transform = `translate3d(${x.toFixed(1)}px, 0, ${(-Math.min(a, 3) * 0.3 * w).toFixed(1)}px) rotateY(${(-bend).toFixed(2)}deg)`;
+      c.style.opacity = String(Math.max(0, 1 - Math.max(0, a - 1.15) * 0.85));
+      c.style.zIndex = String(20 - Math.round(a * 4));
+      c.style.setProperty('--shade', String(Math.min(0.62, a * 0.5)));
+      c.style.visibility = a > 2.4 ? 'hidden' : '';
+    });
+  }, []);
+
+  const run = useCallback(() => {
+    const s = state.current;
+    if (s.raf) return;
+    let last = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      s.pos += (s.target - s.pos) * (1 - Math.exp(-dt * 7.5));
+      const rest = !s.drag && Math.abs(s.target - s.pos) < 0.0006;
+      if (rest) s.pos = s.target;
+      paint();
+      s.raf = rest ? 0 : requestAnimationFrame(tick);
+    };
+    s.raf = requestAnimationFrame(tick);
+  }, [paint]);
+
+  const go = useCallback(
+    (to: number) => {
+      state.current.target = to;
+      setIndex(mod(Math.round(to)));
+      run();
+    },
+    [run],
   );
-  const main = visible.filter((p) => p.presentation !== 'archive');
-  const flagship = main.filter((p) => p.presentation === 'flagship');
-  const features = main.filter((p) => p.presentation === 'feature');
-  const cards = main.filter((p) => p.presentation === 'card');
-  const archive = visible.filter((p) => p.presentation === 'archive');
 
-  const count = (c: Filter) => (c === 'all' ? projects.length : projects.filter((p) => p.categories.includes(c)).length);
+  useEffect(() => {
+    paint();
+    const s = state.current;
+    const ro = new ResizeObserver(paint);
+    ro.observe(stage.current!);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(s.raf);
+      s.raf = 0;
+    };
+  }, [paint]);
 
-  const anim = reduce
-    ? {}
-    : {
-        layout: true,
-        initial: { opacity: 0, y: 16 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -8 },
-        transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const },
-      };
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const s = state.current;
+    s.drag = { x: e.clientX, at: s.target, moved: 0, t: e.timeStamp, v: 0 };
+  };
+  const move = (e: React.PointerEvent) => {
+    const s = state.current;
+    if (!s.drag) return;
+    const w = (cards.current[0]?.offsetWidth ?? 600) * 0.83;
+    const dx = e.clientX - s.drag.x;
+    if (Math.abs(dx) > 6 && !s.drag.moved) stage.current!.setPointerCapture(e.pointerId);
+    s.drag.moved = Math.max(s.drag.moved, Math.abs(dx));
+    if (s.drag.moved <= 6) return;
+    const next = s.drag.at - dx / w;
+    s.drag.v = (next - s.target) / Math.max(1, e.timeStamp - s.drag.t);
+    s.drag.t = e.timeStamp;
+    s.target = next;
+    run();
+  };
+  const up = () => {
+    const s = state.current;
+    if (!s.drag) return;
+    const { moved, v } = s.drag;
+    s.drag = null;
+    if (moved > 6) go(Math.round(s.target + Math.max(-0.6, Math.min(0.6, v * 140))));
+  };
+
+  const p = gallery[index];
+  const link = linkOf(p);
+  const live = p.links.find((l) => l.kind === 'live');
 
   return (
-    <div>
-      {/* Filters */}
-      <div className="sticky top-[4.5rem] z-20 -mx-4 mb-12 px-4 py-3 sm:static sm:mx-0 sm:px-0 sm:py-0">
-        <div role="group" aria-label="Filter projects by category" className="no-scrollbar flex gap-2 overflow-x-auto rounded-full sm:flex-wrap max-sm:bg-bg/85 max-sm:backdrop-blur">
-          {(['all', ...cats] as Filter[]).map((c) => {
-            const active = filter === c;
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(c)}
-                className={`shrink-0 rounded-full border px-4 py-2 text-sm transition-colors ${
-                  active ? 'border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink'
-                }`}
-              >
-                {c === 'all' ? 'All work' : categoryLabels[c]}
-                <span className={`ml-2 font-mono text-[11px] ${active ? 'opacity-70' : 'text-ink-3'}`}>{count(c)}</span>
-              </button>
-            );
-          })}
-        </div>
+    <section id="work" aria-labelledby="work-title" className="section work" style={{ '--tint': p.accent } as React.CSSProperties}>
+      <div className="shell">
+        <h2 id="work-title" className="title">
+          Things I’ve built
+        </h2>
       </div>
-      <p className="sr-only" role="status" aria-live="polite">
-        Showing {visible.length} project{visible.length === 1 ? '' : 's'}
-        {filter !== 'all' ? ` in ${categoryLabels[filter]}` : ''}.
-      </p>
 
-      <div className="grid gap-20 md:gap-28">
-        {/* Flagship: large editorial feature */}
-        <AnimatePresence mode="popLayout">
-          {flagship.map((p) => (
-            <motion.article key={p.slug} {...anim} aria-labelledby={`p-${p.slug}`} className="group grid gap-10 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-5">
-                <Meta project={p} index={projects.indexOf(p)} />
-                <h3 id={`p-${p.slug}`} className="font-display mt-4 text-[clamp(2.6rem,6vw,5rem)] font-semibold leading-[0.95]">
-                  {p.title}
-                </h3>
-                <p className="mt-3 font-serif text-2xl italic text-ink-2">{p.tagline}</p>
-                <p className="mt-6 text-ink-2">{p.summary}</p>
-                <ul className="mt-6 grid gap-2 text-sm text-ink-2">
-                  {p.features.slice(0, 3).map((f) => (
-                    <li key={f} className="flex gap-3">
-                      <span aria-hidden className="mt-2 h-1 w-3 shrink-0 bg-accent" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Stack stack={p.stack} />
-                <div className="mt-8">
-                  <ProjectLinks project={p} />
-                </div>
-              </div>
-              <div className="relative lg:col-span-7">
-                <ProjectVisual project={p} />
-                <div aria-hidden className="absolute -bottom-4 -right-4 -z-10 hidden h-full w-full rounded-2xl border border-dashed border-line-strong sm:block" />
-              </div>
-            </motion.article>
+      <div
+        role="group"
+        aria-roledescription="carousel"
+        aria-label="Projects"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') go(Math.round(state.current.target) + 1);
+          else if (e.key === 'ArrowLeft') go(Math.round(state.current.target) - 1);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <div ref={stage} className="work-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          {gallery.map((g, i) => (
+            <div
+              key={g.slug}
+              ref={(el) => {
+                cards.current[i] = el;
+              }}
+              className="work-card"
+              style={{ '--accent-field': g.accent } as React.CSSProperties}
+              aria-hidden
+              onClick={() => {
+                if (state.current.drag?.moved) return;
+                const d = gap(i, Math.round(state.current.target));
+                if (d !== 0) go(Math.round(state.current.target) + d);
+              }}
+            >
+              {g.media!.fit === 'cover' ? (
+                <Image src={g.media!.src} alt="" fill sizes="(min-width: 900px) 660px, 82vw" draggable={false} className="object-cover object-top" />
+              ) : (
+                <span className="work-logo">
+                  <Image src={g.media!.src} alt="" width={220} height={220} draggable={false} />
+                </span>
+              )}
+            </div>
           ))}
-        </AnimatePresence>
+        </div>
 
-        {/* Features: alternating side-by-side showcases */}
-        {features.length > 0 && (
-          <div className="grid gap-20 md:gap-24">
-            <AnimatePresence mode="popLayout">
-              {features.map((p, i) => (
-                <motion.article
-                  key={p.slug}
-                  {...anim}
-                  aria-labelledby={`p-${p.slug}`}
-                  className="group grid gap-8 md:grid-cols-12 md:items-center"
-                >
-                  <div className={`md:col-span-7 ${i % 2 ? 'md:order-2' : ''}`}>
-                    <ProjectVisual project={p} sizes="(min-width: 768px) 58vw, 100vw" />
-                  </div>
-                  <div className={`md:col-span-5 ${i % 2 ? 'md:order-1 md:pr-6' : 'md:pl-6'}`}>
-                    <Meta project={p} index={projects.indexOf(p)} />
-                    <h3 id={`p-${p.slug}`} className="font-display mt-4 text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-none">
-                      {p.title}
-                    </h3>
-                    <p className="mt-3 text-lg text-ink">{p.tagline}</p>
-                    <p className="mt-4 text-ink-2">{p.summary}</p>
-                    <dl className="mt-5 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-                      <dt className="font-mono text-xs uppercase tracking-wider text-ink-3">Role</dt>
-                      <dd>{p.role}</dd>
-                      <dt className="font-mono text-xs uppercase tracking-wider text-ink-3">Year</dt>
-                      <dd>{p.year}</dd>
-                    </dl>
-                    <Stack stack={p.stack} />
-                    <div className="mt-7">
-                      <ProjectLinks project={p} />
-                    </div>
-                  </div>
-                </motion.article>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
-
-        {/* Cards: image-led grid */}
-        {cards.length > 0 && (
-          <div>
-            <h3 className="eyebrow mb-6">More projects</h3>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence mode="popLayout">
-                {cards.map((p) => (
-                  <motion.article key={p.slug} {...anim} className="group card relative flex flex-col overflow-hidden p-3" aria-labelledby={`p-${p.slug}`}>
-                    <ProjectVisual project={p} chrome={false} natural={false} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="!rounded-xl !shadow-none" />
-                    <div className="flex flex-1 flex-col px-2 pb-2 pt-5">
-                      <div className="flex items-center justify-between gap-3">
-                        <StatusBadge status={p.status} />
-                        <span className="font-mono text-xs text-ink-3">{p.year}</span>
-                      </div>
-                      <h4 id={`p-${p.slug}`} className="font-display mt-4 text-2xl font-semibold leading-tight">
-                        {p.caseStudy ? (
-                          <Link href={`/projects/${p.slug}`} className="after:absolute after:inset-0 focus-visible:outline-none">
-                            {p.title}
-                          </Link>
-                        ) : (
-                          p.title
-                        )}
-                      </h4>
-                      <p className="mt-2 text-sm text-ink-2">{p.tagline}</p>
-                      {p.note && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-2">{p.note}</p>}
-                      <div className="relative z-10 mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 text-sm">
-                        {p.caseStudy && (
-                          <span className="inline-flex items-center gap-1 font-medium text-accent">
-                            Read case study <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
-                          </span>
-                        )}
-                        {p.links
-                          .filter((l) => l.kind === 'live')
-                          .map((l) => (
-                            <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="link-underline text-ink-2 hover:text-ink">
-                              {l.label} ↗<span className="sr-only"> (opens in new tab)</span>
-                            </a>
-                          ))}
-                      </div>
-                    </div>
-                  </motion.article>
-                ))}
-              </AnimatePresence>
+        <div className="shell work-info">
+          <button type="button" className="round-btn" aria-label="Previous project" onClick={() => go(Math.round(state.current.target) - 1)}>
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </button>
+          <div aria-live="polite" className="work-caption" key={p.slug}>
+            <h3>{p.title}</h3>
+            <p>{p.tagline}</p>
+            <div className="work-links">
+              {link && !link.external && (
+                <Link href={link.href} className="btn btn-primary btn-sm">
+                  See how I built it
+                </Link>
+              )}
+              {live && (
+                <a href={live.href} target="_blank" rel="noopener noreferrer" className={`btn btn-sm ${link?.external ? 'btn-primary' : 'btn-ghost'}`}>
+                  Visit <ArrowUpRight className="h-4 w-4" aria-hidden />
+                  <span className="sr-only"> {p.title} (opens in new tab)</span>
+                </a>
+              )}
             </div>
           </div>
-        )}
-
-        {/* Archive: compact list */}
-        {archive.length > 0 && (
-          <div>
-            <h3 className="eyebrow mb-4">From the workbench — smaller tools & experiments</h3>
-            <ul className="divide-y divide-line border-y border-line">
-              {archive.map((p) => {
-                const link = p.links[0];
-                return (
-                  <li key={p.slug} className="grid gap-2 py-5 sm:grid-cols-[1.2fr_2fr_auto] sm:items-baseline sm:gap-6">
-                    <div className="flex items-baseline gap-3">
-                      <span className="font-mono text-xs text-ink-3">{p.year}</span>
-                      <span className="font-display text-lg font-semibold">{p.title}</span>
-                    </div>
-                    <div className="text-sm text-ink-2">
-                      {p.summary}
-                      {p.note && <span className="mt-1 block text-xs text-ink-3">{p.note}</span>}
-                      <span className="mt-1 block font-mono text-[11px] text-ink-3">{p.stack.join(' · ')}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <StatusBadge status={p.status} />
-                      {link && (
-                        <a href={link.href} target="_blank" rel="noopener noreferrer" className="link-underline text-sm text-ink-2 hover:text-ink">
-                          {link.kind === 'source' ? 'Source' : 'Visit'} ↗<span className="sr-only"> {p.title} (opens in new tab)</span>
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
-        {visible.length === 0 && <p className="py-16 text-center text-ink-3">No projects in this category yet.</p>}
+          <button type="button" className="round-btn" aria-label="Next project" onClick={() => go(Math.round(state.current.target) + 1)}>
+            <ArrowRight className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
       </div>
-    </div>
-  );
-}
 
-function Meta({ project, index }: { project: Project; index: number }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="font-mono text-sm text-accent">{String(index + 1).padStart(2, '0')}</span>
-      <StatusBadge status={project.status} />
-      {project.categories.slice(0, 2).map((c) => (
-        <span key={c} className="font-mono text-[11px] uppercase tracking-wider text-ink-3">
-          {categoryLabels[c]}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function Stack({ stack }: { stack: string[] }) {
-  if (!stack.length) return null;
-  return (
-    <ul className="mt-6 flex flex-wrap gap-1.5" aria-label="Technologies">
-      {stack.map((s) => (
-        <li key={s} className="chip">
-          {s}
-        </li>
-      ))}
-    </ul>
+      <div className="shell work-all">
+        <button type="button" aria-expanded={all} aria-controls="all-projects" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show less' : `All ${projects.length} projects`}
+          <ChevronDown className="h-4 w-4" aria-hidden />
+        </button>
+        <div id="all-projects" className="fold" data-open={all || undefined} inert={!all}>
+          <ul>
+            {projects.map((x) => {
+              const l = linkOf(x);
+              const body = (
+                <>
+                  <b>{x.title}</b>
+                  <span>{x.tagline}</span>
+                  <em data-status={x.status}>{statusLabels[x.status]}</em>
+                </>
+              );
+              return (
+                <li key={x.slug}>
+                  {!l ? (
+                    <div>{body}</div>
+                  ) : l.external ? (
+                    <a href={l.href} target="_blank" rel="noopener noreferrer">
+                      {body}
+                    </a>
+                  ) : (
+                    <Link href={l.href}>{body}</Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }

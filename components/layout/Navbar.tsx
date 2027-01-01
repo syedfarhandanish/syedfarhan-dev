@@ -2,195 +2,144 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { Command, FileText, Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { navSections, site } from '@/content/site';
+import { filmStore } from '@/lib/film';
+import { lockScroll } from '@/lib/scroll';
 import BrandMark from '@/components/ui/BrandMark';
-import ThemeToggle from './ThemeToggle';
-import { openCommandPalette } from './CommandPalette';
+import SkyToggle from './SkyToggle';
+import './navbar.css';
 
+/**
+ * The menu is a horizon: a small sun (or moon) travels along its edge and
+ * stands above the section you are reading.
+ */
 export default function Navbar() {
   const pathname = usePathname();
   const isHome = pathname === '/';
-  const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string>('');
+  // The film is always dark, so the menu borrows the dark palette while it sits on top of it.
+  const overFilm = useSyncExternalStore(filmStore.subscribe, filmStore.get, filmStore.getServer);
+  const [active, setActive] = useState('');
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const orb = useRef<HTMLSpanElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const current = isHome && !overFilm ? active : '';
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Track which section is in view (home page only).
   useEffect(() => {
     if (!isHome) return;
-    const els = navSections.map((s) => document.getElementById(s.id)).filter(Boolean) as HTMLElement[];
+    const els = navSections.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
     const io = new IntersectionObserver(
       (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]) setActive(visible[0].target.id);
+        for (const e of entries) if (e.isIntersecting) setActive(e.target.id);
       },
-      { rootMargin: '-40% 0px -55% 0px', threshold: [0, 0.25, 0.5] },
+      { rootMargin: '-45% 0px -54% 0px' },
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [isHome]);
 
-  // Mobile menu: lock scroll, close on Escape, keep focus inside.
+  // Stand the orb above the current label.
   useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const first = menuRef.current?.querySelector<HTMLElement>('a,button');
-    first?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-      if (e.key === 'Tab' && menuRef.current) {
-        const items = Array.from(menuRef.current.querySelectorAll<HTMLElement>('a,button'));
-        const firstEl = items[0];
-        const lastEl = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === firstEl) {
-          e.preventDefault();
-          lastEl.focus();
-        } else if (!e.shiftKey && document.activeElement === lastEl) {
-          e.preventDefault();
-          firstEl.focus();
-        }
-      }
+    const place = () => {
+      const link = list.current?.querySelector<HTMLElement>(`[data-id="${current}"]`);
+      if (!orb.current) return;
+      if (link) orb.current.style.setProperty('--x', `${link.offsetLeft + link.offsetWidth / 2}px`);
+      orb.current.toggleAttribute('data-up', !!link);
     };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+    place();
+    window.addEventListener('resize', place);
+    document.fonts?.ready.then(place);
+    return () => window.removeEventListener('resize', place);
+  }, [current]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setOpen(false), [pathname]);
 
+  // Full-screen menu: freeze the page, close on Escape, keep focus inside.
+  useEffect(() => {
+    if (!open) return;
+    const release = lockScroll();
+    const items = () => [button.current!, ...Array.from(sheet.current!.querySelectorAll<HTMLElement>('a,button'))];
+    items()[1]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        button.current?.focus();
+      }
+      if (e.key !== 'Tab') return;
+      const all = items();
+      const i = all.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? i - 1 : i + 1;
+      if (next < 0 || next >= all.length) {
+        e.preventDefault();
+        all[next < 0 ? all.length - 1 : 0].focus();
+      }
+    };
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => mq.matches && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    mq.addEventListener('change', onWide);
+    return () => {
+      release();
+      document.removeEventListener('keydown', onKey);
+      mq.removeEventListener('change', onWide);
+    };
+  }, [open]);
+
   const href = (id: string) => (isHome ? `#${id}` : `/#${id}`);
 
   return (
-    <header className="no-print fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:pt-4">
-      <nav
-        aria-label="Main"
-        className={`flex w-full items-center justify-between gap-2 rounded-full border transition-all duration-500 ease-out-expo ${
-          scrolled
-            ? 'max-w-[980px] border-line bg-bg-elev/80 py-1.5 pl-3 pr-1.5 shadow-[var(--shadow-md)] backdrop-blur-xl'
-            : 'max-w-[1240px] border-transparent bg-transparent py-2.5 pl-2 pr-2'
-        }`}
-      >
-        <Link href="/" className="group flex items-center gap-2.5 rounded-full pr-2" aria-label={`${site.name} — home`}>
-          <BrandMark className="h-8 w-8 text-ink transition-transform duration-700 ease-out-expo group-hover:rotate-[24deg]" />
-          <span className="font-display text-[1.05rem] font-semibold leading-none">
-            {site.shortName}
-            <span className="text-accent">.</span>
-          </span>
-        </Link>
+    <header data-theme={overFilm ? 'dark' : undefined} className="site-header no-print" data-open={open || undefined}>
+      <Link href="/" className="nav-brand" aria-label={`${site.name}, home`}>
+        <BrandMark className="h-9 w-9" />
+      </Link>
 
-        <ul className="hidden items-center gap-0.5 lg:flex">
-          {navSections.map((s) => {
-            const isActive = isHome && active === s.id;
-            return (
-              <li key={s.id}>
-                <Link
-                  href={href(s.id)}
-                  aria-current={isActive ? 'true' : undefined}
-                  className={`relative rounded-full px-3.5 py-2 text-sm transition-colors ${
-                    isActive ? 'text-ink' : 'text-ink-2 hover:text-ink'
-                  }`}
-                >
-                  {isActive && <span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-surface-2" />}
-                  {s.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            className="hidden h-10 items-center gap-2 rounded-full border border-line px-3 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink sm:flex"
-            aria-label="Open command palette"
-            aria-keyshortcuts="Control+K Meta+K"
-          >
-            <Command className="h-4 w-4" aria-hidden />
-            <span className="kbd">K</span>
-          </button>
-          <ThemeToggle />
-          <a
-            href={site.resume.href}
-            target="_blank"
-            rel="noopener"
-            className="hidden h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink md:flex"
-          >
-            <FileText className="h-4 w-4" aria-hidden /> CV
-          </a>
-          <Link href={href('contact')} className="btn btn-primary btn-sm hidden sm:inline-flex">
-            Let&apos;s talk
-          </Link>
-          <button
-            ref={toggleRef}
-            type="button"
-            className="grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
-          </button>
-        </div>
-      </nav>
-
-      {/* Mobile sheet */}
-      <div
-        id="mobile-menu"
-        ref={menuRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Site menu"
-        hidden={!open}
-        className="fixed inset-x-3 top-[4.75rem] z-40 rounded-3xl border border-line bg-bg-elev p-3 shadow-[var(--shadow-lg)] lg:hidden"
-      >
-        <ul className="grid">
-          {navSections.map((s, i) => (
+      <nav aria-label="Main" className="nav-horizon">
+        <span ref={orb} className="nav-orb" aria-hidden />
+        <ul ref={list}>
+          {navSections.map((s) => (
             <li key={s.id}>
-              <Link
-                href={href(s.id)}
-                onClick={() => setOpen(false)}
-                className="flex items-baseline justify-between rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-2"
-              >
-                <span className="font-display text-2xl font-semibold">{s.label}</span>
-                <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
+              <Link href={href(s.id)} data-id={s.id} aria-current={current === s.id ? 'true' : undefined}>
+                {s.label}
               </Link>
             </li>
           ))}
         </ul>
-        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
-          <a href={site.resume.href} target="_blank" rel="noopener" className="btn btn-ghost">
-            <FileText className="h-4 w-4" aria-hidden /> View CV
+      </nav>
+
+      <div className="nav-side">
+        <SkyToggle />
+        <Link href={href('contact')} className="nav-talk">
+          Let’s talk
+        </Link>
+        <button ref={button} type="button" className="nav-burger" aria-expanded={open} aria-controls="site-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
+          <i />
+          <i />
+        </button>
+      </div>
+
+      <div id="site-menu" ref={sheet} className="nav-sheet" role="dialog" aria-modal="true" aria-label="Menu" inert={!open}>
+        <ul>
+          {navSections.map((s, i) => (
+            <li key={s.id} style={{ '--i': i } as React.CSSProperties}>
+              <Link href={href(s.id)} onClick={() => setOpen(false)}>
+                {s.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p>
+          <a href={site.resume.href} target="_blank" rel="noopener">
+            CV
           </a>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setOpen(false);
-              openCommandPalette();
-            }}
-          >
-            <Command className="h-4 w-4" aria-hidden /> Commands
-          </button>
-        </div>
+          {site.socials.map((s) => (
+            <a key={s.id} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
+              {s.label}
+            </a>
+          ))}
+        </p>
       </div>
     </header>
   );

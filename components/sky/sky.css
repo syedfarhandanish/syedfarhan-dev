@@ -1,0 +1,183 @@
+/* ---------- The sky behind the page ---------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+.sky > * {
+  position: absolute;
+  inset: 0;
+}
+.sky-night {
+  background: linear-gradient(to bottom, #050816 0%, #0a1129 42%, #141d42 78%, #232a58 100%);
+}
+.sky-stars {
+  position: absolute;
+  inset: 0;
+  background-size: 800px 800px;
+}
+.sky-day {
+  background: linear-gradient(to bottom, #cfe2ee 0%, #e9ebe4 30%, #fbecd9 62%, #ffd9b4 100%);
+  opacity: 1;
+  transition: opacity 1.7s cubic-bezier(0.45, 0, 0.25, 1);
+}
+[data-theme='dark'] .sky-day {
+  opacity: 0;
+}
+/* First light along the horizon: only while the theme is changing */
+.sky-glow {
+  opacity: 0;
+  background:
+    radial-gradient(120% 62% at 68% 108%, rgb(255 122 61 / 0.95), rgb(255 148 96 / 0.5) 42%, transparent 74%),
+    linear-gradient(to top, rgb(231 96 92 / 0.55), rgb(122 84 158 / 0.3) 46%, transparent 86%);
+}
+html[data-turning='dark'] .sky-glow {
+  background:
+    radial-gradient(120% 56% at 74% 108%, rgb(152 176 255 / 0.55), rgb(92 108 214 / 0.34) 42%, transparent 74%),
+    linear-gradient(to top, rgb(150 82 128 / 0.5), rgb(52 52 128 / 0.35) 50%, transparent 88%);
+}
+html[data-turning] .sky-glow {
+  animation: sky-glow 2.5s cubic-bezier(0.4, 0, 0.3, 1);
+}
+@keyframes sky-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+}
+
+/* Hub of the wheel sits below the bottom edge of the window */
+.sky-climb,
+.sky-wheel {
+  will-change: transform;
+}
+.sky-climb {
+  inset: 120vh auto auto 50vw !important;
+  width: 0;
+  height: 0;
+}
+.sky-wheel {
+  width: 0;
+  height: 0;
+  transform: rotate(0deg);
+  transition: transform 2.4s cubic-bezier(0.5, 0.02, 0.16, 1);
+}
+[data-theme='dark'] .sky-wheel {
+  transform: rotate(-180deg);
+}
+.sky-sun,
+.sky-moon {
+  position: absolute;
+  border-radius: 50%;
+}
+.sky-sun {
+  --size: clamp(64px, 7vw, 104px);
+  width: var(--size);
+  height: var(--size);
+  left: min(36vw, 40rem);
+  top: -96vh;
+  margin: calc(var(--size) / -2);
+}
+.sky-sun::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #fffbee 52%, #ffeab9 84%, #ffdc98 100%);
+  box-shadow: 0 0 46px 14px rgb(255 226 160 / 0.9);
+}
+.sky-sun::before {
+  content: '';
+  position: absolute;
+  inset: -620%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 222 160 / 0.85) 0%, rgb(255 206 145 / 0.42) 16%, rgb(255 190 130 / 0.16) 38%, transparent 66%);
+}
+.sky-moon {
+  --size: clamp(54px, 5.6vw, 84px);
+  width: var(--size);
+  height: var(--size);
+  right: min(36vw, 40rem);
+  top: 96vh;
+  margin: calc(var(--size) / -2);
+  rotate: 180deg;
+  background:
+    radial-gradient(ellipse 26% 20% at 36% 34%, rgb(132 144 180 / 0.34), transparent 100%),
+    radial-gradient(ellipse 17% 22% at 57% 30%, rgb(132 144 180 / 0.26), transparent 100%),
+    radial-gradient(ellipse 30% 17% at 47% 52%, rgb(132 144 180 / 0.22), transparent 100%),
+    radial-gradient(ellipse 15% 24% at 27% 56%, rgb(132 144 180 / 0.24), transparent 100%),
+    radial-gradient(ellipse 12% 10% at 68% 68%, rgb(132 144 180 / 0.2), transparent 100%),
+    radial-gradient(circle at 42% 40%, #fdfcf6 0%, #e9ebf4 58%, #c3cbe2 100%);
+  box-shadow: 0 0 34px 4px rgb(190 208 255 / 0.5);
+}
+.sky-moon::before {
+  content: '';
+  position: absolute;
+  inset: -560%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(168 190 255 / 0.34) 0%, rgb(130 156 240 / 0.15) 22%, transparent 62%);
+}
+
+/* ---------- Mountains: the real skyline from Booni ---------- */
+.ridges {
+  --far: #e2b8a8;
+  --mid: #b98b8c;
+  --near: #7d5b66;
+}
+[data-theme='dark'] .ridges {
+  --far: #27315f;
+  --mid: #18204a;
+  --near: #0a0f26;
+}
+.ridge {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ridge path {
+  transition: fill 1.5s ease;
+}
+.ridge-far path {
+  fill: var(--far);
+}
+.ridge-mid path {
+  fill: var(--mid);
+}
+.ridge-near path {
+  fill: var(--near);
+}
+/* On the page they stay below the horizon and rise with the sun, the moon or the end of the page */
+.sky-ridges {
+  top: auto !important;
+  height: clamp(150px, 31vh, 340px);
+}
+.sky-ridges .ridge {
+  transform: translateY(102%);
+  transition: transform 1.5s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.sky-ridges .ridge-mid {
+  transition-delay: 60ms;
+}
+.sky-ridges .ridge-near {
+  transition-delay: 120ms;
+}
+html:is([data-turning], [data-horizon]) .sky-ridges .ridge {
+  transform: none;
+}
+
+@media (max-width: 720px) {
+  .sky-sun,
+  .sky-moon {
+    opacity: 0.75;
+  }
+}

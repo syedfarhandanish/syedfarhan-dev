@@ -85,6 +85,10 @@ export interface ExperienceEntry {
 
 export interface SkillItem {
   name: string;
+  /** Shorter label for tight spaces. */
+  short?: string;
+  /** Real, but left off the home page to keep the list short. */
+  minor?: boolean;
   /** Where it was actually used — slugs from projects.ts. */
   usedIn: string[];
   note?: string;
